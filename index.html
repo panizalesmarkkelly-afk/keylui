@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DHT11 Dashboard - Complete Control</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(252, 163, 17, 0.2) 0%, transparent 50%),
+        radial-gradient(circle at 40% 20%, rgba(236, 72, 153, 0.2) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Sidebar Styles */
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 320px;
+      height: 100vh;
+      background: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      color: white;
+      overflow-y: auto;
+      box-shadow: 8px 0 40px rgba(0, 0, 0, 0.3);
+      z-index: 1000;
+      transition: transform 0.3s ease;
+      backdrop-filter: blur(10px);
+    }
+
+    .sidebar::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .sidebar::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .sidebar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+
+    .sidebar::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .sidebar-header {
+      padding: 30px 25px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sidebar-header::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+      animation: headerPulse 4s ease-in-out infinite;
+    }
+
+    @keyframes headerPulse {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-10px, -10px) scale(1.1); }
+    }
+
+    .sidebar-header h4 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin: 0;
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .sidebar-header small {
+      opacity: 0.9;
+      font-weight: 400;
+      letter-spacing: 0.5px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .control-section {
+      padding: 25px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .control-section h6 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      opacity: 0.6;
+      margin-bottom: 20px;
+      font-weight: 700;
+    }
+
+    .control-item {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      backdrop-filter: blur(10px);
+    }
+
+    .control-item:hover {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.25) 0%, rgba(118, 75, 162, 0.25) 100%);
+      transform: translateX(8px) scale(1.02);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+    }
+
+    .control-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .control-label {
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1rem;
+      letter-spacing: 0.3px;
+    }
+
+    .led-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-block;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    .led-icon::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      transition: all 0.4s ease;
+    }
+
+    .led-icon.off {
+      background: #2d3748;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .led-icon.on::after {
+      box-shadow: 0 0 20px currentColor, 0 0 40px currentColor, 0 0 60px currentColor;
+      animation: ledGlow 2s ease-in-out infinite;
+    }
+
+    @keyframes ledGlow {
+      0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.2); }
+    }
+
+    .led-icon.red.on { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%); color: #ff6b6b; }
+    .led-icon.green.on { background: linear-gradient(135deg, #51cf66 0%, #37b679 100%); color: #51cf66; }
+    .led-icon.blue.on { background: linear-gradient(135deg, #4dabf7 0%, #339af0 100%); color: #4dabf7; }
+    .led-icon.yellow.on { background: linear-gradient(135deg, #ffd43b 0%, #fab005 100%); color: #ffd43b; }
+    .led-icon.white.on { background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); color: #f8f9fa; }
+
+    .toggle-switch {
+      position: relative;
+      width: 58px;
+      height: 30px;
+      background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+      border-radius: 15px;
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .toggle-switch.active {
+      background: linear-gradient(135deg, #51cf66 0%, #37b679 100%);
+      box-shadow: 0 0 20px rgba(81, 207, 102, 0.4), inset 0 1px 3px rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .toggle-slider {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      background: linear-gradient(135deg, #ffffff 0%, #f1f3f5 100%);
+      border-radius: 50%;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .toggle-switch.active .toggle-slider {
+      transform: translateX(28px);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Main Content */
+    .main-content {
+      margin-left: 320px;
+      padding: 35px;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .main-content h2 {
+      color: white;
+      font-weight: 800;
+      font-size: 2.5rem;
+      margin-bottom: 35px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      letter-spacing: -0.5px;
+    }
+
+    .live-indicator {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      background: linear-gradient(135deg, #51cf66 0%, #37b679 100%);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+      box-shadow: 0 0 20px rgba(81, 207, 102, 0.8);
+      vertical-align: middle;
+      margin-left: 8px;
+    }
+
+    @keyframes pulse {
+      0%, 100% { 
+        opacity: 1; 
+        transform: scale(1);
+        box-shadow: 0 0 20px rgba(81, 207, 102, 0.8);
+      }
+      50% { 
+        opacity: 0.6; 
+        transform: scale(1.3);
+        box-shadow: 0 0 30px rgba(81, 207, 102, 1);
+      }
+    }
+
+    .filter-section {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 24px;
+      margin-bottom: 30px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .filter-section label {
+      color: #1a202c;
+      font-weight: 600;
+      font-size: 0.9rem;
+      letter-spacing: 0.3px;
+    }
+
+    .form-control, .form-select {
+      border: 2px solid rgba(102, 126, 234, 0.2);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      background: white;
+    }
+
+    .form-control:focus, .form-select:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+      outline: none;
+    }
+
+    .btn-group .btn {
+      border-radius: 10px;
+      font-weight: 600;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      border: 2px solid rgba(102, 126, 234, 0.3);
+      color: #667eea;
+      background: white;
+      transition: all 0.3s ease;
+    }
+
+    .btn-group .btn:hover {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-color: transparent;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .stat-card {
+      text-align: center;
+      padding: 28px 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      transform: scaleX(0);
+      transition: transform 0.4s ease;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+    }
+
+    .stat-card:hover::before {
+      transform: scaleX(1);
+    }
+
+    .stat-value {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin: 8px 0;
+    }
+
+    .stat-label {
+      color: #64748b;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .temp-value { 
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .humidity-value { 
+      background: linear-gradient(135deg, #4dabf7 0%, #339af0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(20px);
+    }
+
+    .card-body {
+      padding: 30px;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 1.4rem;
+      color: #1a202c;
+      letter-spacing: -0.3px;
+    }
+
+    #historyTable tr {
+      transition: all 0.2s ease;
+    }
+
+    #historyTable tr:hover {
+      background: linear-gradient(90deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%) !important;
+      transform: scale(1.01);
+    }
+
+    #historyTable td {
+      padding: 16px 20px;
+      vertical-align: middle;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    #historyTable th {
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.8rem;
+      letter-spacing: 1.5px;
+      color: #667eea;
+      padding: 16px 20px;
+      border-bottom: 3px solid #667eea;
+    }
+
+    .time-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 6px 16px;
+      border-radius: 10px;
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      font-size: 0.9rem;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+    }
+
+    .temp-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+      color: white;
+      padding: 6px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+    }
+
+    .humidity-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #4dabf7 0%, #339af0 100%);
+      color: white;
+      padding: 6px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      box-shadow: 0 4px 12px rgba(77, 171, 247, 0.3);
+    }
+
+    .pagination-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 2px solid rgba(102, 126, 234, 0.1);
+    }
+
+    .table-header-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .search-box {
+      max-width: 280px;
+      border-radius: 12px;
+      border: 2px solid rgba(102, 126, 234, 0.2);
+    }
+
+    .btn-sm {
+      border-radius: 10px;
+      font-weight: 600;
+      padding: 8px 20px;
+      border: 2px solid;
+      transition: all 0.3s ease;
+    }
+
+    .btn-outline-secondary {
+      color: #667eea;
+      border-color: rgba(102, 126, 234, 0.3);
+      background: white;
+    }
+
+    .btn-outline-secondary:hover {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-color: transparent;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+      border: none;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+    }
+
+    .btn-danger:hover {
+      background: linear-gradient(135deg, #ee5a6f 0%, #ff6b6b 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(255, 107, 107, 0.5);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #51cf66 0%, #37b679 100%);
+      border: none;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(81, 207, 102, 0.3);
+    }
+
+    .btn-success:hover {
+      background: linear-gradient(135deg, #37b679 0%, #51cf66 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(81, 207, 102, 0.5);
+    }
+
+    .menu-toggle {
+      display: none;
+      position: fixed;
+      top: 25px;
+      left: 25px;
+      z-index: 1001;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+      transition: all 0.3s ease;
+    }
+
+    .menu-toggle:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 30px rgba(102, 126, 234, 0.6);
+    }
+
+    #dataCount {
+      color: #64748b;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .table-light {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%);
+    }
+
+    .form-check-input:checked {
+      background-color: #667eea;
+      border-color: #667eea;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .sidebar {
+        transform: translateX(-100%);
+        width: 280px;
+      }
+
+      .sidebar.active {
+        transform: translateX(0);
+      }
+
+      .main-content {
+        margin-left: 0;
+        padding: 20px;
+      }
+
+      .main-content h2 {
+        font-size: 1.8rem;
+      }
+
+      .menu-toggle {
+        display: block;
+      }
+
+      .stat-card {
+        margin-bottom: 15px;
+      }
+
+      .filter-section {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Menu Toggle for Mobile -->
+<button class="menu-toggle" onclick="toggleSidebar()">☰ Menu</button>
+
+<!-- Sidebar Control Panel -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h4>⚙️ Control Panel</h4>
+    <small>IoT Device Manager</small>
+  </div>
+
+  <!-- LED Controls -->
+  <div class="control-section">
+    <h6>💡 LED Controls</h6>
+    
+    <div class="control-item">
+      <div class="control-item-header">
+        <div class="control-label">
+          <span class="led-icon red off" id="led1-icon"></span>
+          LED 1
+        </div>
+        <div class="toggle-switch" id="led1-toggle" onclick="toggleDevice('LED1')">
+          <div class="toggle-slider"></div>
+        </div>
+      </div>
+      <small style="opacity: 0.7;">Status: <span id="led1-status">OFF</span></small>
+    </div>
+
+    <div class="control-item">
+      <div class="control-item-header">
+        <div class="control-label">
+          <span class="led-icon green off" id="led2-icon"></span>
+          LED 2
+        </div>
+        <div class="toggle-switch" id="led2-toggle" onclick="toggleDevice('LED2')">
+          <div class="toggle-slider"></div>
+        </div>
+      </div>
+      <small style="opacity: 0.7;">Status: <span id="led2-status">OFF</span></small>
+    </div>
+
+    <div class="control-item">
+      <div class="control-item-header">
+        <div class="control-label">
+          <span class="led-icon blue off" id="led3-icon"></span>
+          LED 3
+        </div>
+        <div class="toggle-switch" id="led3-toggle" onclick="toggleDevice('LED3')">
+          <div class="toggle-slider"></div>
+        </div>
+      </div>
+      <small style="opacity: 0.7;">Status: <span id="led3-status">OFF</span></small>
+    </div>
+
+    <div class="control-item">
+      <div class="control-item-header">
+        <div class="control-label">
+          <span class="led-icon yellow off" id="led4-icon"></span>
+          LED 4
+        </div>
+        <div class="toggle-switch" id="led4-toggle" onclick="toggleDevice('LED4')">
+          <div class="toggle-slider"></div>
+        </div>
+      </div>
+      <small style="opacity: 0.7;">Status: <span id="led4-status">OFF</span></small>
+    </div>
+
+    <div class="control-item">
+      <div class="control-item-header">
+        <div class="control-label">
+          <span class="led-icon white off" id="led5-icon"></span>
+          LED 5
+        </div>
+        <div class="toggle-switch" id="led5-toggle" onclick="toggleDevice('LED5')">
+          <div class="toggle-slider"></div>
+        </div>
+      </div>
+      <small style="opacity: 0.7;">Status: <span id="led5-status">OFF</span></small>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="control-section">
+    <h6>⚡ Quick Actions</h6>
+    <button class="btn btn-danger btn-sm w-100 mb-2" onclick="allOff()">Turn All OFF</button>
+    <button class="btn btn-success btn-sm w-100" onclick="allOn()">Turn All ON</button>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+
+  <h2>
+    🌡️ DHT11 Temperature & Humidity Dashboard 
+    <span class="live-indicator" title="Live Updates"></span>
+  </h2>
+
+  <!-- Filter Section -->
+  <div class="filter-section">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label for="dateInput" class="form-label fw-bold">📅 Select Date</label>
+        <input type="date" id="dateInput" class="form-control" />
+      </div>
+      <div class="col-md-3">
+        <label for="startHour" class="form-label fw-bold">⏰ Start Hour</label>
+        <select id="startHour" class="form-select">
+          <option value="">All Hours</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="endHour" class="form-label fw-bold">⏰ End Hour</label>
+        <select id="endHour" class="form-select">
+          <option value="">All Hours</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-bold d-block">&nbsp;</label>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="realtimeToggle" checked>
+          <label class="form-check-label" for="realtimeToggle">
+            <small><strong>Real-time</strong></small>
+          </label>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Quick Select Buttons -->
+    <div class="mt-3">
+      <label class="form-label fw-bold">Quick Select:</label>
+      <div class="btn-group" role="group">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setTimeRange(0, 5)">Night (00-06)</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setTimeRange(6, 11)">Morning (06-12)</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setTimeRange(12, 17)">Afternoon (12-18)</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setTimeRange(18, 23)">Evening (18-24)</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setTimeRange('', '')">Full Day</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Statistics Cards -->
+  <div class="row mb-4" id="statsSection">
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value temp-value" id="avgTemp">--</div>
+        <div class="stat-label">Avg Temperature (°C)</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value temp-value" id="maxTemp">--</div>
+        <div class="stat-label">Max Temperature (°C)</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value humidity-value" id="avgHum">--</div>
+        <div class="stat-label">Avg Humidity (%)</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="stat-card">
+        <div class="stat-value humidity-value" id="maxHum">--</div>
+        <div class="stat-label">Max Humidity (%)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graph Card -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h5 class="card-title">📈 Sensor Line Graph (1-minute averages)</h5>
+      <div id="dataCount" class="text-muted small mb-2">Waiting for data...</div>
+      <canvas id="dhtChart" height="80"></canvas>
+    </div>
+  </div>
+
+  <!-- History Card -->
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <div class="table-header-controls">
+        <h5 class="card-title mb-0">📋 Detailed History (~10-second readings)</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <input type="text" id="searchBox" class="form-control form-control-sm search-box" placeholder="🔍 Search time...">
+          <select id="rowsPerPage" class="form-select form-select-sm" style="width: auto;">
+            <option value="10">10 rows</option>
+            <option value="25" selected>25 rows</option>
+            <option value="50">50 rows</option>
+            <option value="100">100 rows</option>
+            <option value="all">All rows</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 15%;">Time</th>
+              <th style="width: 20%;">Temperature</th>
+              <th style="width: 20%;">Humidity</th>
+              <th style="width: 45%;">Trend</th>
+            </tr>
+          </thead>
+          <tbody id="historyTable">
+            <tr>
+              <td colspan="4" class="text-center text-muted py-4">Select a date to view data</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="paginationControls" class="pagination-controls" style="display: none;">
+        <div>
+          <small class="text-muted" style="font-weight: 600;">Showing <span id="showingRange">0</span> of <span id="totalRows">0</span> entries</small>
+        </div>
+        <div>
+          <button id="prevPage" class="btn btn-sm btn-outline-secondary" disabled>← Previous</button>
+          <span class="mx-2" style="font-weight: 600;">Page <span id="currentPage">1</span> of <span id="totalPages">1</span></span>
+          <button id="nextPage" class="btn btn-sm btn-outline-secondary" disabled>Next →</button>
+        </div>
+      </div>
+
+      <div id="noData" class="text-center text-muted py-4" style="display: none;">
+        <p style="font-weight: 600;">📭 No data available for the selected date and time range.</p>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 🔹 Firebase Config
+  const firebaseConfig = {
+  apiKey: "AIzaSyA6936Za-omoe3wI7-VrdgAU9Ha2LTeNn0",
+  authDomain: "kelly-8525e.firebaseapp.com",
+  databaseURL: "https://kelly-8525e-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "kelly-8525e",
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  // 🔹 Device Control Functions
+function toggleDevice(deviceName) {
+  const toggle = document.getElementById(`${deviceName.toLowerCase()}-toggle`);
+  const isActive = toggle.classList.contains('active');
+
+  // Normal logic for all LEDs
+  const newState = !isActive ? 1 : 0;
+
+  // Update Firebase
+  db.ref(`Controls/${deviceName}`).set({
+    state: newState,
+    timestamp: Date.now()
+  });
+}
+
+
+
+  function allOff() {
+    ['LED1', 'LED2', 'LED3', 'LED4', 'LED5'].forEach(device => {
+      db.ref(`Controls/${device}`).set({
+        state: 0,
+        timestamp: Date.now()
+      });
+    });
+  }
+
+  function allOn() {
+    ['LED1', 'LED2', 'LED3', 'LED4', 'LED5'].forEach(device => {
+      db.ref(`Controls/${device}`).set({
+        state: 1,
+        timestamp: Date.now()
+      });
+    });
+  }
+
+  // 🔹 Listen for device state changes from Firebase
+  function setupControlListeners() {
+    ['LED1', 'LED2', 'LED3', 'LED4', 'LED5'].forEach(device => {
+      db.ref(`Controls/${device}`).on('value', (snapshot) => {
+        const data = snapshot.val();
+        const deviceLower = device.toLowerCase();
+        const toggle = document.getElementById(`${deviceLower}-toggle`);
+        const status = document.getElementById(`${deviceLower}-status`);
+        const icon = document.getElementById(`${deviceLower}-icon`);
+
+        // If no data exists in Firebase, initialize with OFF state
+        if (!data || data.state === undefined) {
+          db.ref(`Controls/${device}`).set({
+            state: 0,
+            timestamp: Date.now()
+          });
+          return;
+        }
+
+        if (data.state === 1) {
+          toggle.classList.add('active');
+          status.textContent = 'ON';
+          if (icon) icon.classList.remove('off');
+          if (icon) icon.classList.add('on');
+        } else {
+          toggle.classList.remove('active');
+          status.textContent = 'OFF';
+          if (icon) icon.classList.add('off');
+          if (icon) icon.classList.remove('on');
+        }
+      });
+    });
+  }
+
+  setupControlListeners();
+
+  // 🔹 Sidebar Toggle for Mobile
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('active');
+  }
+
+  // 🔹 DHT11 Chart Setup
+  const labels = [];
+  const tempData = [];
+  const humData = [];
+
+  const chartCtx = document.getElementById('dhtChart').getContext('2d');
+  const dhtChart = new Chart(chartCtx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { 
+          label: 'Temperature (°C)', 
+          data: tempData, 
+          borderColor: '#ff6b6b', 
+          backgroundColor: 'rgba(255, 107, 107, 0.1)', 
+          fill: true, 
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
+        },
+        { 
+          label: 'Humidity (%)', 
+          data: humData, 
+          borderColor: '#4dabf7', 
+          backgroundColor: 'rgba(77, 171, 247, 0.1)', 
+          fill: true, 
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
+        }
+      ]
+    },
+    options: { 
+      responsive: true, 
+      maintainAspectRatio: true,
+      plugins: { 
+        legend: { position: 'top' },
+        tooltip: {
+          mode: 'index',
+          intersect: false
+        }
+      }, 
+      scales: { 
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(0,0,0,0.05)' }
+        },
+        x: { 
+          title: { display: true, text: 'Time (HH:MM)' },
+          grid: { display: false }
+        } 
+      },
+      interaction: {
+        mode: 'nearest',
+        axis: 'x',
+        intersect: false
+      }
+    }
+  });
+
+  const dateInput = document.getElementById("dateInput");
+  const startHourSelect = document.getElementById("startHour");
+  const endHourSelect = document.getElementById("endHour");
+  const realtimeToggle = document.getElementById("realtimeToggle");
+  const tbody = document.getElementById("historyTable");
+  const searchBox = document.getElementById("searchBox");
+  const rowsPerPageSelect = document.getElementById("rowsPerPage");
+  const prevPageBtn = document.getElementById("prevPage");
+  const nextPageBtn = document.getElementById("nextPage");
+  const paginationControls = document.getElementById("paginationControls");
+
+  let currentListener = null;
+  let allDataPoints = [];
+  let filteredDataPoints = [];
+  let currentPage = 1;
+  let rowsPerPage = 25;
+
+  const today = new Date().toISOString().split('T')[0];
+  dateInput.value = today;
+
+  for (let i = 0; i < 24; i++) {
+    const hourStr = i.toString().padStart(2, '0');
+    
+    const startOption = document.createElement("option");
+    startOption.value = hourStr;
+    startOption.textContent = `${hourStr}:00`;
+    startHourSelect.appendChild(startOption);
+
+    const endOption = document.createElement("option");
+    endOption.value = hourStr;
+    endOption.textContent = `${hourStr}:59`;
+    endHourSelect.appendChild(endOption);
+  }
+
+  function setTimeRange(start, end) {
+    if (start === '') {
+      startHourSelect.value = '';
+      endHourSelect.value = '';
+    } else {
+      startHourSelect.value = start.toString().padStart(2, '0');
+      endHourSelect.value = end.toString().padStart(2, '0');
+    }
+    startRealtimeListener();
+  }
+
+  // Aggregate data points by minute (averaging all readings in each minute)
+  function aggregateByMinute(dataPoints) {
+    const minuteMap = new Map();
+
+    dataPoints.forEach(point => {
+      // Extract hour:minute from the time string (HH:MM:SS -> HH:MM)
+      const timeParts = point.time.split(':');
+      const minuteKey = `${timeParts[0]}:${timeParts[1]}`;
+
+      if (!minuteMap.has(minuteKey)) {
+        minuteMap.set(minuteKey, {
+          temps: [],
+          hums: [],
+          timestamp: point.timestamp
+        });
+      }
+
+      minuteMap.get(minuteKey).temps.push(point.temp);
+      minuteMap.get(minuteKey).hums.push(point.hum);
+    });
+
+    // Convert map to array and calculate averages
+    const aggregated = [];
+    minuteMap.forEach((value, key) => {
+      const avgTemp = value.temps.reduce((a, b) => a + b, 0) / value.temps.length;
+      const avgHum = value.hums.reduce((a, b) => a + b, 0) / value.hums.length;
+
+      aggregated.push({
+        time: key,
+        temp: parseFloat(avgTemp.toFixed(1)),
+        hum: parseFloat(avgHum.toFixed(1)),
+        timestamp: value.timestamp
+      });
+    });
+
+    // Sort by timestamp
+    aggregated.sort((a, b) => a.timestamp - b.timestamp);
+
+    return aggregated;
+  }
+
+  function startRealtimeListener() {
+    const selectedDate = dateInput.value;
+    if (!selectedDate) return;
+
+    const startHour = startHourSelect.value;
+    const endHour = endHourSelect.value;
+
+    if (currentListener) {
+      currentListener.off();
+    }
+
+    labels.length = 0;
+    tempData.length = 0;
+    humData.length = 0;
+    allDataPoints = [];
+
+    currentListener = db.ref(`DHT11/${selectedDate}`);
+    currentListener.on('value', (snapshot) => {
+      if (!snapshot.exists()) {
+        showNoData();
+        return;
+      }
+
+      let tableDataPoints = [];
+
+      snapshot.forEach(hourNode => {
+        const hour = hourNode.key;
+        const hourNum = parseInt(hour);
+
+        if (startHour && hourNum < parseInt(startHour)) return;
+        if (endHour && hourNum > parseInt(endHour)) return;
+
+        hourNode.forEach(minNode => {
+          const minute = minNode.key;
+          minNode.forEach(secNode => {
+            const second = secNode.key;
+            const data = secNode.val();
+
+            const timeLabel = `${hour}:${minute}:${second}`;
+            
+            tableDataPoints.push({
+              time: timeLabel,
+              temp: data.temperature,
+              hum: data.humidity,
+              timestamp: new Date(`${selectedDate}T${hour}:${minute}:${second}`)
+            });
+          });
+        });
+      });
+
+      if (tableDataPoints.length === 0) {
+        showNoData();
+        return;
+      }
+
+      // Sort with latest data at the top
+      tableDataPoints.sort((a, b) => b.timestamp - a.timestamp);
+
+      // Aggregate data by minute for the graph
+      const graphDataPoints = aggregateByMinute(tableDataPoints);
+
+      // Store table data for table rendering (all 10-second readings)
+      allDataPoints = tableDataPoints;
+      filteredDataPoints = tableDataPoints;
+      currentPage = 1;
+
+      // Update graph with aggregated minute data
+      labels.length = 0;
+      tempData.length = 0;
+      humData.length = 0;
+
+      graphDataPoints.forEach(point => {
+        labels.push(point.time);
+        tempData.push(point.temp);
+        humData.push(point.hum);
+      });
+
+      calculateStats(tableDataPoints);
+      dhtChart.update();
+      renderTable();
+
+      document.getElementById('noData').style.display = 'none';
+      document.getElementById('dataCount').textContent = `Graph: ${graphDataPoints.length} minutes | Table: ${tableDataPoints.length} readings (Live Updates Active)`;
+    });
+  }
+
+  function calculateStats(dataPoints) {
+    if (dataPoints.length === 0) return;
+
+    const temps = dataPoints.map(p => p.temp);
+    const hums = dataPoints.map(p => p.hum);
+
+    const avgTemp = (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1);
+    const maxTemp = Math.max(...temps).toFixed(1);
+    const avgHum = (hums.reduce((a, b) => a + b, 0) / hums.length).toFixed(1);
+    const maxHum = Math.max(...hums).toFixed(1);
+
+    document.getElementById('avgTemp').textContent = avgTemp;
+    document.getElementById('maxTemp').textContent = maxTemp;
+    document.getElementById('avgHum').textContent = avgHum;
+    document.getElementById('maxHum').textContent = maxHum;
+  }
+
+  function renderTable() {
+    tbody.innerHTML = "";
+
+    if (filteredDataPoints.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">No matching data found</td></tr>';
+      paginationControls.style.display = 'none';
+      return;
+    }
+
+    const totalRows = filteredDataPoints.length;
+    const itemsPerPage = rowsPerPage === 'all' ? totalRows : parseInt(rowsPerPage);
+    const totalPages = Math.ceil(totalRows / itemsPerPage);
+    
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = rowsPerPage === 'all' ? totalRows : Math.min(startIndex + itemsPerPage, totalRows);
+    const pageData = filteredDataPoints.slice(startIndex, endIndex);
+
+    pageData.forEach((point, index) => {
+      const globalIndex = startIndex + index;
+      // Since data is sorted newest-first, the "previous" reading is actually the NEXT item
+      const prevTemp = globalIndex < filteredDataPoints.length - 1 ? filteredDataPoints[globalIndex + 1].temp : point.temp;
+      const prevHum = globalIndex < filteredDataPoints.length - 1 ? filteredDataPoints[globalIndex + 1].hum : point.hum;
+      
+      const tempTrend = point.temp > prevTemp ? '📈' : point.temp < prevTemp ? '📉' : '➡️';
+      const humTrend = point.hum > prevHum ? '📈' : point.hum < prevHum ? '📉' : '➡️';
+      
+      const tempChange = (point.temp - prevTemp).toFixed(1);
+      const humChange = (point.hum - prevHum).toFixed(1);
+
+      tbody.innerHTML += `
+        <tr>
+          <td><span class="time-badge">${point.time}</span></td>
+          <td><span class="temp-badge">${point.temp}°C</span></td>
+          <td><span class="humidity-badge">${point.hum}%</span></td>
+          <td>
+            <small class="text-muted">
+              Temp: ${tempTrend} ${tempChange > 0 ? '+' : ''}${tempChange}°C &nbsp;|&nbsp; 
+              Humidity: ${humTrend} ${humChange > 0 ? '+' : ''}${humChange}%
+            </small>
+          </td>
+        </tr>
+      `;
+    });
+
+    document.getElementById('currentPage').textContent = currentPage;
+    document.getElementById('totalPages').textContent = totalPages;
+    document.getElementById('totalRows').textContent = totalRows;
+    document.getElementById('showingRange').textContent = `${startIndex + 1}-${endIndex}`;
+    
+    prevPageBtn.disabled = currentPage === 1;
+    nextPageBtn.disabled = currentPage === totalPages || rowsPerPage === 'all';
+    
+    paginationControls.style.display = rowsPerPage === 'all' ? 'none' : 'flex';
+  }
+
+  searchBox.addEventListener('input', () => {
+    const searchTerm = searchBox.value.toLowerCase();
+    if (searchTerm === '') {
+      filteredDataPoints = allDataPoints;
+    } else {
+      filteredDataPoints = allDataPoints.filter(point => 
+        point.time.toLowerCase().includes(searchTerm)
+      );
+    }
+    currentPage = 1;
+    renderTable();
+  });
+
+  rowsPerPageSelect.addEventListener('change', () => {
+    rowsPerPage = rowsPerPageSelect.value;
+    currentPage = 1;
+    renderTable();
+  });
+
+  prevPageBtn.addEventListener('click', () => {
+    if (currentPage > 1) {
+      currentPage--;
+      renderTable();
+    }
+  });
+
+  nextPageBtn.addEventListener('click', () => {
+    const totalPages = Math.ceil(filteredDataPoints.length / parseInt(rowsPerPage));
+    if (currentPage < totalPages) {
+      currentPage++;
+      renderTable();
+    }
+  });
+
+  function showNoData() {
+    document.getElementById('noData').style.display = 'block';
+    document.getElementById('dataCount').textContent = 'No data available';
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">No data for selected filters</td></tr>';
+    paginationControls.style.display = 'none';
+    
+    document.getElementById('avgTemp').textContent = '--';
+    document.getElementById('maxTemp').textContent = '--';
+    document.getElementById('avgHum').textContent = '--';
+    document.getElementById('maxHum').textContent = '--';
+  }
+
+  realtimeToggle.addEventListener('change', () => {
+    if (realtimeToggle.checked) {
+      startRealtimeListener();
+    } else {
+      if (currentListener) {
+        currentListener.off();
+        currentListener = null;
+      }
+      document.getElementById('dataCount').textContent += ' (Real-time updates paused)';
+    }
+  });
+
+  dateInput.addEventListener("change", startRealtimeListener);
+  startHourSelect.addEventListener("change", startRealtimeListener);
+  endHourSelect.addEventListener("change", startRealtimeListener);
+
+  startRealtimeListener();
+
+</script>
+
+</body>
+</html>
